@@ -1244,6 +1244,8 @@ corrections still shares one GPS receiver clock between them.
   stored as `has_corrected_sats` in the ".mat" file.
 * The HAS corrections can be sent in RTCM SSR and IGS SSR messages, see
   [RTCM-104](#rtcm-104).
+* The decoded HAS messages are stored in a text file and, optionally, in CSV
+  files, see [Galileo HAS messages](#galileo-has-messages).
 
 &nbsp;
 
@@ -1836,6 +1838,79 @@ flagged as not available or "do not use" are left out, since these messages
 cannot flag a satellite as not to be used: a client can keep applying a previous
 correction of such a satellite until it ages out. Phase biases are not sent.
 
+## Galileo HAS messages
+
+Receivers with Galileo E6 channels store each decoded
+[Galileo HAS](#galileo-has-corrections) message in the text file
+`HAS_Messages_YYMMDD_HHMMSS.txt`, where the time tag is the local time at which
+the receiver was started, unless `PVT.output_enabled=false` is set in the
+configuration file.
+
+By setting `PVT.has_csv_output_enabled=true`, the corrections are also stored in
+Comma-Separated Values (CSV) files, with the same columns as the files written
+by the [Galileo HAS Parser](https://github.com/borioda/HAS-decoding):
+
+|----------
+| **File** | **Content** |
+| :-- | :-- |
+| -------------- |
+| `HAS_Messages_YYMMDD_HHMMSS_has_orb.csv` | Orbit corrections, one row per satellite. |
+| `HAS_Messages_YYMMDD_HHMMSS_has_clk.csv` | Clock full-set and clock subset corrections, one row per satellite. |
+| `HAS_Messages_YYMMDD_HHMMSS_has_cb.csv` | Code biases, one row per satellite and signal. |
+| `HAS_Messages_YYMMDD_HHMMSS_has_cp.csv` | Phase biases, one row per satellite and signal. |
+| -------------- |
+
+All these files are stored in the folder set by `PVT.has_output_file_path`,
+which defaults to `PVT.output_path`. A CSV file that received no corrections
+(for instance, the phase biases one, if no phase biases are broadcast) is
+removed when the receiver stops.
+
+All the rows of the CSV files start with the same columns:
+
+|----------
+| **Column** | **Description** |
+| :-- | :-- |
+| -------------- |
+| `ToW` | Time of week at which the message was received, in s. |
+| `WN` | GPS week number (the Galileo week number plus 1024). |
+| `ToH` | Time of Hour of the message header, in s. The reference time of the corrections is the last instant with this Time of Hour that is not later than `ToW`. |
+| `IOD` | IOD Set ID of the message header. |
+| `gnssIOD` | Reference issue of data of the satellite (IODnav for Galileo, IODE for GPS). |
+| `validity` | Validity interval of the corrections, in s. |
+| `gnssID` | `0` for GPS, `2` for Galileo. |
+| `PRN` | PRN number of the satellite. |
+| -------------- |
+
+Unknown values are written as `-1`. This is the case of `ToW` and `WN` in the
+messages received when the Galileo System Time is not known. Then, each file
+adds its own columns:
+
+|----------
+| **File** | **Columns** | **Description** |
+| :-- | :-- | :-- |
+| -------------- |
+| `_has_orb.csv` | `delta_radial`, `delta_in_track`, `delta_cross_track` | Orbit corrections, in m, with the sign convention of the HAS message. A correction that is not available is written as `nan`. |
+| `_has_clk.csv` | `multiplier`, `delta_clock_c0`, `status` | Delta Clock Multiplier; clock correction, in m, not multiplied by it; and `0` if the correction is valid, `1` if it is not available, or `2` if the satellite shall not be used. The correction is written as `0` in the last two cases. |
+| `_has_cb.csv` | `signal`, `code_bias`, `av_flag` | Index of the signal in the HAS Signal Mask (HAS SIS ICD[^HASICD] Table 20); code bias, in m; and `1` if the bias is available, or `0` if it is not (the bias is then written as `0`). |
+| `_has_cp.csv` | `signal`, `phase_bias`, `av_flag`, `phase_discontinuity_ind` | Index of the signal and availability flag, as above; phase bias, in cycles; and Phase Discontinuity Indicator. |
+| -------------- |
+
+The biases of the signals that the Cell Mask of the message excludes are not
+written. All the decoded messages are stored, whether or not their corrections
+are applied to the solution: this includes those received with
+`PVT.use_has_corrections=false` and those broadcast in test mode. As an example,
+these are the first lines of a clock corrections file:
+
+```
+ToW,WN,ToH,IOD,gnssIOD,validity,gnssID,PRN,multiplier,delta_clock_c0,status
+411368,2445,967,10,124,60,0,1,1,0.2050,0
+411368,2445,967,10,23,60,0,2,1,-1.5000,0
+```
+
+<span style="color: orange">The CSV files and the `PVT.has_csv_output_enabled`
+parameter are only present in the `next` branch of the upstream repository, and
+will be included in the next GNSS-SDR stable release.</span>
+
 ## Custom streaming
 In addition to the standard output formats, the PVT block offers a custom
 mechanism for streaming its internal data members to local or remote clients
@@ -2043,6 +2118,7 @@ standard and precise positioning. It accepts the following parameters:
 | `antenna_delta_up_m` | Up component of the position of the antenna reference point with respect to the marker, in m. It defaults to $$ 0.0 $$ m. <span style="color: orange">Only present in the `next` branch.</span> | Optional |
 |           `output_enabled`           | [`true`, `false`]: If set to `false`, output data files are not stored. It defaults to `true`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |   Optional   |
 |      `rtcm_output_file_enabled`      | [`true`, `false`]: If set to `false`, RTCM binary files are not stored. It defaults to `false`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |   Optional   |
+|       `has_csv_output_enabled`       | [`true`, `false`]: If set to `true`, receivers with Galileo E6 channels store the Galileo HAS corrections in CSV files (see [Galileo HAS messages](#galileo-has-messages)). It defaults to `false`. <span style="color: orange">Only present in the `next` branch.</span>                                                                                                                                                                                                                                                                                                                                                                                                                            |   Optional   |
 |         `gpx_output_enabled`         | [`true`, `false`]: If set to `false`, GPX files are not stored. It defaults to `output_enabled`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |   Optional   |
 |       `geojson_output_enabled`       | [`true`, `false`]: If set to `false`, GeoJSON files are not stored. It defaults to `output_enabled`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |   Optional   |
 |         `kml_output_enabled`         | [`true`, `false`]: If set to `false`, KML files are not stored. It defaults to `output_enabled`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |   Optional   |
@@ -2076,6 +2152,7 @@ standard and precise positioning. It accepts the following parameters:
 |          `xml_output_path`           | Base path in which XML files will be stored. If the specified path does not exist, it will be created. It defaults to `output_path`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |   Optional   |
 |       `nmea_output_file_path`        | Base path in which NMEA messages will be stored. If the specified path does not exist, it will be created. It defaults to `output_path`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |   Optional   |
 |       `rtcm_output_file_path`        | Base path in which RTCM binary files will be stored. If the specified path does not exist, it will be created. It defaults to `output_path`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |   Optional   |
+|        `has_output_file_path`        | Base path in which the files with the Galileo HAS messages will be stored (see [Galileo HAS messages](#galileo-has-messages)). If the specified path does not exist, it will be created. It defaults to `output_path`. This parameter is available since GNSS-SDR v0.0.19.                                                                                                                                                                                                                                                                                                                                                                                                                           |   Optional   |
 |            `kml_rate_ms`             | Output rate of the KML annotations, in ms. It defaults to the value set by `output_rate`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |   Optional   |
 |            `gpx_rate_ms`             | Output rate of the GPX annotations, in ms. It defaults to the value set by `output_rate`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |   Optional   |
 |          `geojson_rate_ms`           | Output rate of the GeoJSON annotations, in ms. It defaults to the value set by `output_rate`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |   Optional   |
