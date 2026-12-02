@@ -1848,8 +1848,9 @@ configuration file.
 
 By setting `PVT.has_csv_output_enabled=true`, the corrections are also stored in
 Comma-Separated Values (CSV) files, with the columns of the files written by the
-[Galileo HAS Parser](https://github.com/borioda/HAS-decoding), except for the
-`gnssIOD` column of the code and phase biases files (see below):
+[Galileo HAS Parser](https://github.com/borioda/HAS-decoding), plus a `maskID`
+column, and except for the `gnssIOD` column of the code and phase biases files
+(see below):
 
 |----------
 | **File** | **Content** |
@@ -1877,6 +1878,7 @@ which is only present in the orbit and clock corrections files:
 | `WN` | GPS week number (the Galileo week number plus 1024). |
 | `ToH` | Time of Hour of the message header, in s. The reference time of the corrections is the last instant with this Time of Hour that is not later than `ToW`. |
 | `IOD` | IOD Set ID of the message header. |
+| `maskID` | Mask ID of the message header. The clock corrections refer to the orbit corrections with the same `IOD` and `maskID`. This column is not present in the files written by the Galileo HAS Parser. |
 | `gnssIOD` | Reference issue of data of the satellite (IODnav for Galileo, IODE for GPS). Only in the `_has_orb.csv` and `_has_clk.csv` files. |
 | `validity` | Validity interval of the corrections, in s. |
 | `gnssID` | `0` for GPS, `2` for Galileo. |
@@ -1904,9 +1906,9 @@ are applied to the solution: this includes those received with
 these are the first lines of a clock corrections file:
 
 ```
-ToW,WN,ToH,IOD,gnssIOD,validity,gnssID,PRN,multiplier,delta_clock_c0,status
-411368,2445,967,10,124,60,0,1,1,0.2050,0
-411368,2445,967,10,23,60,0,2,1,-1.5000,0
+ToW,WN,ToH,IOD,maskID,gnssIOD,validity,gnssID,PRN,multiplier,delta_clock_c0,status
+411368,2445,967,10,5,124,60,0,1,1,0.2050,0
+411368,2445,967,10,5,23,60,0,2,1,-1.5000,0
 ```
 
 <span style="color: orange">The CSV files and the `PVT.has_csv_output_enabled`
