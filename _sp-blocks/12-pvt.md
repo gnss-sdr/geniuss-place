@@ -1847,8 +1847,9 @@ the receiver was started, unless `PVT.output_enabled=false` is set in the
 configuration file.
 
 By setting `PVT.has_csv_output_enabled=true`, the corrections are also stored in
-Comma-Separated Values (CSV) files, with the same columns as the files written
-by the [Galileo HAS Parser](https://github.com/borioda/HAS-decoding):
+Comma-Separated Values (CSV) files, with the columns of the files written by the
+[Galileo HAS Parser](https://github.com/borioda/HAS-decoding), except for the
+`gnssIOD` column of the code and phase biases files (see below):
 
 |----------
 | **File** | **Content** |
@@ -1865,7 +1866,8 @@ which defaults to `PVT.output_path`. A CSV file that received no corrections
 (for instance, the phase biases one, if no phase biases are broadcast) is
 removed when the receiver stops.
 
-All the rows of the CSV files start with the same columns:
+The rows of the CSV files start with the same columns, except for `gnssIOD`,
+which is only present in the orbit and clock corrections files:
 
 |----------
 | **Column** | **Description** |
@@ -1875,7 +1877,7 @@ All the rows of the CSV files start with the same columns:
 | `WN` | GPS week number (the Galileo week number plus 1024). |
 | `ToH` | Time of Hour of the message header, in s. The reference time of the corrections is the last instant with this Time of Hour that is not later than `ToW`. |
 | `IOD` | IOD Set ID of the message header. |
-| `gnssIOD` | Reference issue of data of the satellite (IODnav for Galileo, IODE for GPS). |
+| `gnssIOD` | Reference issue of data of the satellite (IODnav for Galileo, IODE for GPS). Only in the `_has_orb.csv` and `_has_clk.csv` files. |
 | `validity` | Validity interval of the corrections, in s. |
 | `gnssID` | `0` for GPS, `2` for Galileo. |
 | `PRN` | PRN number of the satellite. |
