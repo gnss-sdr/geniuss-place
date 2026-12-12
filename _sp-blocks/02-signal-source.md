@@ -2152,6 +2152,173 @@ into three sub-bands by parallel `Freq_Xlating_Fir_Filter` chains tapping the
 same physical stream (`SignalSource.RF_channels=3`).
 
 
+### Implementation: `SoapySDR_Signal_Source`
+
+<span style="color: orange">This implementation is only present in the `next`
+branch of the upstream repository, and will be included in the next GNSS-SDR
+stable release.</span>
+
+[SoapySDR](https://github.com/pothosware/SoapySDR) is an open-source,
+vendor-neutral library that provides a common API for Software Defined Radio
+devices. The support for each family of devices is provided by a driver module
+loaded at run time, and there are modules for RTL-SDR dongles, HackRF, LimeSDR,
+Airspy, SDRplay, and PlutoSDR devices, among others. This Signal Source reads
+the samples directly through the SoapySDR library, so neither `gr-soapy` nor
+`gr-osmosdr` are required, and it can deliver one or more RF channels of the
+same device. Please note that not all the devices supported by SoapySDR can work
+as radio frequency front-ends for proper GNSS signal reception, please check
+their specifications.
+
+In order to make use of this block implementation, you need to build GNSS-SDR
+from the source code with SoapySDR v0.8.1 or newer (older versions are rejected
+at configure time) and the driver module for your device installed in your
+system. For instance, for an RTL-SDR dongle on Debian-based systems:
+
+```console
+$ sudo apt install libsoapysdr-dev soapysdr-tools soapysdr-module-rtlsdr
+```
+
+and on macOS using MacPorts:
+
+```console
+$ sudo port install SoapySDR SoapyRTLSDR
+```
+
+or using Homebrew:
+
+```console
+$ brew install soapysdr soapyrtlsdr
+```
+
+Check that your device is found with `SoapySDRUtil --find`. Then, build GNSS-SDR
+passing the flag `-DENABLE_SOAPYSDR=ON` at configure time:
+
+```console
+$ cd gnss-sdr && mkdir build && cd build
+$ git checkout next
+$ git pull upstream next
+$ cmake -DENABLE_SOAPYSDR=ON ..
+$ make && sudo make install
+```
+
+The names of the antennas, gain elements, clock sources, and settings accepted
+in the configuration depend on the driver. They are listed, along with the
+sample rates and the stream formats of the device, by
+`SoapySDRUtil --probe="driver=rtlsdr"` (replace `rtlsdr` by the driver of your
+device).
+
+This implementation accepts the following parameters:
+
+|----------
+|    **Parameter**     | **Description**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | **Required** |
+| :------------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------: |
+|    --------------    |
+|   `implementation`   | `SoapySDR_Signal_Source`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |  Mandatory   |
+|    `device_args`     | SoapySDR device arguments, as comma-separated `key=value` pairs (_e.g._, `driver=rtlsdr` or `driver=rtlsdr,serial=00000001`), as reported by `SoapySDRUtil --find`. If empty, the first device found is opened. It defaults to _empty_.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |   Optional   |
+|     `item_type`      | [<abbr id="data-type" title="Complex samples with real and imaginary parts of type 32-bit floating point. C++ name: std::complex<float>">`gr_complex`</abbr>, <abbr id="data-type" title="Complex samples with real and imaginary parts of type signed 16-bit integer. C++ name: lv_16sc_t (custom definition of std::complex<int16_t>)">`cshort`</abbr>, <abbr id="data-type" title="Complex samples with real and imaginary parts of type signed 8-bit integer. C++ name: lv_8sc_t (custom definition of std::complex<int8_t>)">`cbyte`</abbr>]: Set the output data type. The device must offer the corresponding SoapySDR stream format (`CF32`, `CS16`, and `CS8`, respectively). It defaults to <abbr id="data-type" title="Complex samples with real and imaginary parts of type 32-bit floating point. C++ name: std::complex<float>">`gr_complex`</abbr>. |   Optional   |
+| `sampling_frequency` | Sampling frequency, in samples per second, common to all the RF channels. It defaults to 2 Ms/s.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |   Optional   |
+|    `RF_channels`     | Number of RF channels of the device to be delivered. It defaults to $$ 1 $$.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |   Optional   |
+|   `device_channel`   | Index of the RX channel of the device to be delivered, starting with $$ 0 $$. It defaults to $$ 0 $$. If `RF_channels` is set to more than one, the parameter for RF channel `i` is named `device_channel<i>`, and it defaults to `i`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |   Optional   |
+|    `clock_source`    | Name of the clock source of the device (_e.g._, `external`). If not set, the default of the driver applies.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |   Optional   |
+|      `settings`      | Device settings, as comma-separated `key=value` pairs (_e.g._, `biastee=true` for powering an active antenna, if the driver offers that setting). It defaults to _empty_.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |   Optional   |
+|    `stream_args`     | Stream arguments passed to the driver when setting up the RX stream, as comma-separated `key=value` pairs. It defaults to _empty_.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |   Optional   |
+|      `samples`       | Number of samples to be processed, common to all the RF channels. It defaults to $$ 0 $$, which means infinite samples.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |   Optional   |
+|        `dump`        | [`true`, `false`]: If set to `true`, it enables the dump of the signal source into a file, one per RF channel. It defaults to `false`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |   Optional   |
+|   `dump_filename`    | If `dump` is set to `true`, the name of the file in which data will be stored. It defaults to `./data/signal_source.dat`. If `RF_channels` is set to more than one, the parameter for RF channel `i` is named `dump_filename<i>`, and it defaults to `./data/signal_source<i>.dat`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |   Optional   |
+|       -------        |
+
+  _Signal Source implementation:_ **`SoapySDR_Signal_Source`** device and stream parameters.
+  {: style="text-align: center;"}
+
+The following parameters are set for each RF channel. A parameter name followed
+by the number of the RF channel (starting with $$ 0 $$, as in `gain1`) applies
+to that RF channel and takes precedence over the name without a number (as in
+`gain`), which applies to all the RF channels:
+
+|----------
+|   **Parameter**   | **Description**                                                                                                                                                                                                        | **Required** |
+| :---------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------: |
+|  --------------   |
+|      `freq`       | RF front-end center frequency, in Hz. It defaults to $$ f_{\text{GPS L1}}=1575420000 $$ Hz.                                                                                                                           |   Optional   |
+|    `bandwidth`    | RX filter bandwidth, in Hz. It defaults to $$ 0 $$, which keeps the default of the driver.                                                                                                                             |   Optional   |
+|      `gain`       | Overall RX gain, in dB, distributed by the driver among its gain elements. If not set, the default of the driver applies. This value is ignored if `AGC_enabled` is set to `true`.                                     |   Optional   |
+|      `gains`      | Gain of the gain elements of the device, in dB, as comma-separated `name=value` pairs (_e.g._, `LNA=30,VGA=20`). They are applied after `gain`, and ignored if `AGC_enabled` is set to `true`. It defaults to _empty_. |   Optional   |
+|   `AGC_enabled`   | [`true`, `false`]: If set to `true`, enables the Automatic Gain Control of the device. It defaults to `false`.                                                                                                         |   Optional   |
+|     `antenna`     | Name of the antenna port (_e.g._, `RX`). If not set, the default of the driver applies.                                                                                                                                |   Optional   |
+|    `tune_args`    | Tuning arguments passed to the driver when setting the center frequency, as comma-separated `key=value` pairs (_e.g._, `OFFSET=1e6`). It defaults to _empty_.                                                          |   Optional   |
+| `freq_correction` | Frequency correction, in ppm. If not set, the default of the driver applies.                                                                                                                                           |   Optional   |
+| `auto_dc_offset`  | [`true`, `false`]: Enables or disables the automatic DC offset correction of the device. If not set, the default of the driver applies.                                                                                |   Optional   |
+| `auto_iq_balance` | [`true`, `false`]: Enables or disables the automatic IQ balance correction of the device. If not set, the default of the driver applies.                                                                               |   Optional   |
+|      -------      |
+
+  _Signal Source implementation:_ **`SoapySDR_Signal_Source`** parameters for each RF channel.
+  {: style="text-align: center;"}
+
+If the driver does not offer the `antenna`, the `clock_source`, a gain element
+named in `gains`, or the stream format of `item_type`, the receiver does not
+start, and the error message lists the names available. The parameters
+`AGC_enabled`, `freq_correction`, `auto_dc_offset`, and `auto_iq_balance` are
+ignored, with a warning in the log file, if the driver lacks that feature. The
+values actually set in the device (antenna, sample rate, center frequency,
+gains, and bandwidth) are written in the log file, with a warning if the sample
+rate differs from `sampling_frequency`.
+
+While the receiver is running, lost samples are reported in the log file, and
+the overflow marks printed by the driver (`O`) appear on screen. The receiver
+stops if no samples arrive from the device for 10 s, or if the stream fails.
+
+Example:
+
+```ini
+SignalSource.implementation=SoapySDR_Signal_Source
+SignalSource.device_args=driver=rtlsdr
+SignalSource.item_type=gr_complex
+SignalSource.sampling_frequency=2000000
+SignalSource.freq=1575420000
+SignalSource.gain=40
+SignalSource.AGC_enabled=false
+SignalSource.samples=0
+SignalSource.dump=false
+SignalSource.dump_filename=./signal_source.dat
+```
+
+A sample configuration file for a GPS L1 C/A receiver is provided in the
+GNSS-SDR source tree at
+[gnss-sdr_GPS_L1_SoapySDR.conf](https://github.com/gnss-sdr/gnss-sdr/blob/next/conf/RealTime_input/gnss-sdr_GPS_L1_SoapySDR.conf).
+
+Example with two RF channels of the same device, in which `gain` applies to
+both, and `gain1` replaces it in RF channel 1:
+
+```ini
+SignalSource.implementation=SoapySDR_Signal_Source
+; Put the arguments of your device here, as reported by SoapySDRUtil --find
+SignalSource.device_args=driver=mydriver
+SignalSource.item_type=gr_complex
+SignalSource.RF_channels=2
+SignalSource.sampling_frequency=4000000
+SignalSource.gain=40
+SignalSource.AGC_enabled=false
+SignalSource.samples=0
+SignalSource.dump=false
+
+;######### RF Channels specific settings ######
+SignalSource.device_channel0=0
+SignalSource.freq0=1575420000
+SignalSource.dump_filename0=./signal_source0.dat
+
+SignalSource.device_channel1=1
+SignalSource.freq1=1176450000
+SignalSource.gain1=50
+SignalSource.dump_filename1=./signal_source1.dat
+```
+
+Each RF channel requires its own Signal Conditioner, and the channels are
+connected to an RF channel with the `RF_channel_ID` parameter, as described in
+[Multiple radio frequency chains](#multiple-radio-frequency-chains) below. Note
+that in many devices the RX channels share the local oscillator, so they cannot
+be tuned to different center frequencies.
+
+
 ### Implementation: `Pocket_SDR_Signal_Source`
 
 [Pocket SDR](https://github.com/tomojitakasu/PocketSDR) is an open-source GNSS
