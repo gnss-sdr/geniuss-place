@@ -256,6 +256,17 @@ Integration via
 [gr-osmosdr](https://osmocom.org/projects/gr-osmosdr/wiki/GrOsmoSDR) is also
 available.
 
+In addition, RF front-ends with a
+[SoapySDR](https://github.com/pothosware/SoapySDR) driver module (RTL-SDR,
+HackRF, LimeSDR, Airspy, SDRplay, PlutoSDR, among others) can be accessed
+through SoapySDR v0.8.1 or newer with the [`SoapySDR_Signal_Source`]({{
+"/docs/sp-blocks/signal-source/#implementation-soapysdr_signal_source" |
+relative_url }}) implementation (building GNSS-SDR with `-DENABLE_SOAPYSDR=ON`).
+<span style="color: orange">This implementation is only present in the `next`
+branch of the upstream repository, and will be included in the next GNSS-SDR
+stable release.</span> Please note that not all the devices supported by
+SoapySDR are suitable for GNSS signal reception.
+
 For testing purposes, the antenna can be replaced by a radio frequency GNSS
 signal generator, which can directly feed the front-end and thus provide
 controlled inputs to the software-defined receiver. In such a case, you might
