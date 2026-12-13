@@ -8,7 +8,7 @@ sidebar:
   nav: "sp-block"
 toc: true
 toc_sticky: true
-last_modified_at: 2026-11-17T12:00:00+01:00
+last_modified_at: 2026-12-13T12:00:00+01:00
 ---
 
 This page describes GNSS-SDR global parameters.
@@ -289,10 +289,20 @@ those satellites and thus accelerate its Time-To-First-Fix.
 |    `AGNSS_gal_almanac_xml`     | If `AGNSS_XML_enabled` is set to  `true`, this parameter sets the name of the XML that will be read for Galileo almanac data. The XML format of [Galileo almanac data published by the European GNSS Service Centre](https://www.gsc-europa.eu/gsc-products/almanac) is also accepted. It defaults to `gal_almanac.xml`                        |   Optional   |
 | `AGNSS_gps_cnav_ephemeris_xml` | If `AGNSS_XML_enabled` is set to  `true`, this parameter sets the name of the XML that will be read for GPS CNAV ephemeris data. It defaults to  `gps_cnav_ephemeris.xml`                                                                                                                                                                      |   Optional   |
 |   `AGNSS_cnav_utc_model_xml`   | If `AGNSS_XML_enabled` is set to  `true`, this parameter sets the name of the XML that will be read for GPS UTC model data. It defaults to  `gps_cnav_utc_model.xml`                                                                                                                                                                           |   Optional   |
+|    `AGNSS_glo_almanac_xml`     | If `AGNSS_XML_enabled` is set to  `true`, this parameter sets the name of the XML that will be read for GLONASS almanac data. It defaults to  `glo_gnav_almanac.xml`                                                                                                                                                                           |   Optional   |
+|   `AGNSS_bds_ephemeris_xml`    | If `AGNSS_XML_enabled` is set to  `true`, this parameter sets the name of the XML that will be read for BeiDou D1 / D2 ephemeris data. It defaults to  `bds_dnav_ephemeris.xml`                                                                                                                                                                |   Optional   |
+|      `AGNSS_bds_iono_xml`      | If `AGNSS_XML_enabled` is set to  `true`, this parameter sets the name of the XML that will be read for BeiDou Ionosphere model data. It defaults to  `bds_dnav_iono.xml`                                                                                                                                                                      |   Optional   |
+|   `AGNSS_bds_utc_model_xml`    | If `AGNSS_XML_enabled` is set to  `true`, this parameter sets the name of the XML that will be read for BeiDou UTC model data. It defaults to  `bds_dnav_utc_model.xml`                                                                                                                                                                        |   Optional   |
+|    `AGNSS_bds_almanac_xml`     | If `AGNSS_XML_enabled` is set to  `true`, this parameter sets the name of the XML that will be read for BeiDou almanac data. It defaults to  `bds_dnav_almanac.xml`                                                                                                                                                                            |   Optional   |
+|   `AGNSS_qzss_utc_model_xml`   | If `AGNSS_XML_enabled` is set to  `true`, this parameter sets the name of the XML that will be read for QZSS UTC model data. It defaults to  `qzss_utc_model.xml`                                                                                                                                                                              |   Optional   |
 |            -------             |
 
 _Global GNSS-SDR parameters: Assisted GNSS via XML files_.
 {: style="text-align: center;"}
+
+<span style="color: orange">The parameters for GLONASS almanacs, BeiDou, and
+QZSS are only present in the `next` branch of the upstream repository, and will
+be included in the next GNSS-SDR stable release.</span>
 
 Example in the configuration file:
 
@@ -393,6 +403,11 @@ connection to retrieve Assisted GPS data from a remote server via the Secure
 User Plane Location (SUPL) v1.0 and hence accelerate its Time-To-First-Fix. SUPL
 v1.0 only applies to GPS L1 C/A assistance.
 
+<span style="color: orange">In the `next` branch of the upstream repository,
+this client is only built if the building is configured with the
+`-DENABLE_SUPL_LPP=OFF` flag. The default client is the SUPL v2.0 one described
+[below](#assisted-gnss-via-supl-v20-with-lpp).</span>
+
 GNSS-SDR configuration parameters for Assisted GNSS with SUPL v1.0 are shown
 below:
 
@@ -435,6 +450,93 @@ GNSS-SDR.SUPL_MCC=244
 GNSS-SDR.SUPL_MNC=5
 GNSS-SDR.SUPL_LAC=0x59e2
 GNSS-SDR.SUPL_CI=0x31b0
+```
+
+### Assisted GNSS via SUPL v2.0 with LPP
+
+<span style="color: orange">This feature is only present in the `next` branch
+of the upstream repository, and will be included in the next GNSS-SDR stable
+release.</span>
+
+The SUPL v1.0 client described above only delivers GPS L1 C/A data. GNSS-SDR
+can also retrieve assistance data for several GNSS with SUPL v2.0 and the LTE
+Positioning Protocol (LPP), defined in [3GPP TS
+37.355](https://www.etsi.org/deliver/etsi_ts/137300_137399/137355/18.04.00_60/ts_137355v180400p.pdf).
+The software is built with one client or the other. The SUPL v2.0 client is the
+default one, and the SUPL v1.0 client takes its place when the building is
+configured with the `-DENABLE_SUPL_LPP=OFF` flag:
+
+```console
+$ cmake -DENABLE_SUPL_LPP=OFF ..
+```
+
+Check out [this post]({{ "/supl-lpp/" | relative_url }}) for an introduction to
+assisted GNSS, a description of how this client works, and a guide to its
+usage.
+{: .notice--success}
+
+At start-up, the receiver makes one request to the server for the systems in
+use, and delivers the data received to the PVT block:
+
+|----------
+| **System** |    **Ephemeris**    | **Ionospheric model** | **UTC model** | **Almanac** |
+| :--------: | :-----------------: | :-------------------: | :-----------: | :---------: |
+| -------------- |
+|    GPS     |        LNAV         |       Klobuchar       |      Yes      |     Yes     |
+|  Galileo   |   I/NAV and F/NAV   |        NeQuick        |      Yes      |      -      |
+|  GLONASS   |        GNAV         |           -           |      Yes      |     Yes     |
+|   BeiDou   | D1 / D2 (B1I, B3I)  |       Klobuchar       |      Yes      |     Yes     |
+|    QZSS    |        LNAV         |           -           |      Yes      |      -      |
+| -------------- |
+
+_Assistance data retrieved via SUPL v2.0 with LPP_.
+{: style="text-align: center;"}
+
+The answer also carries the reference time and, if the server provides it, the
+reference location. A server may deliver only part of what is asked. GLONASS
+almanacs are discarded if they do not agree with the GLONASS ephemerides of the
+same answer. The data received is stored in the XML files described
+[above](#axml), so a later run can read it with
+`GNSS-SDR.AGNSS_XML_enabled=true`. If the request fails, the receiver reads
+those files instead.
+
+Assistance data describes the present. It is useful with live signals, or with
+a recent recording.
+{: .notice--info}
+
+GNSS-SDR configuration parameters for Assisted GNSS with SUPL v2.0 are shown
+below:
+
+|----------
+|         **Parameter**          | **Description**                                                                                                                                                                                         | **Required** |
+| :----------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------: |
+|         --------------         |
+|         `SUPL_enabled`         | [`true`, `false`]: If set to `true`, it enables requests of assistance data to a SUPL server. It defaults to `false`.                                                                                   |   Optional   |
+|         `SUPL_server`          | If `SUPL_enabled` is set to  `true`, this parameter sets the name of the SUPL server. It defaults to `supl.google.com`.                                                                                 |   Optional   |
+|          `SUPL_port`           | If `SUPL_enabled` is set to  `true`, this parameter sets the port of the SUPL server. It defaults to `7275`.                                                                                            |   Optional   |
+|         `SUPL_systems`         | List of the systems to ask for, among `GPS`, `Galileo`, `GLONASS`, `BeiDou`, and `QZSS`. It defaults to the systems with channels in the configuration.                                                 |   Optional   |
+|       `SUPL_timeout_ms`        | Time that the receiver waits for each answer from the server, in ms. It defaults to `10000`.                                                                                                            |   Optional   |
+|           `SUPL_MCC`           | Mobile Country Code (MCC) to be sent to the SUPL server. It defaults to `244`.                                                                                                                          |   Optional   |
+|           `SUPL_MNC`           | Mobile Network Code (MNC) to be sent to the SUPL server. It defaults to `5`.                                                                                                                            |   Optional   |
+|           `SUPL_LAC`           | Location Area Code (LAC) to be sent to the SUPL server. It defaults to `0x59e2`.                                                                                                                        |   Optional   |
+|           `SUPL_CI`            | Cell ID to be sent to the SUPL server. It defaults to `0x31b0`.                                                                                                                                         |   Optional   |
+|            -------             |
+
+_Global GNSS-SDR parameters: Assisted GNSS via SUPL v2.0 with LPP_.
+{: style="text-align: center;"}
+
+The parameter `SUPL_gps_enabled` of the SUPL v1.0 client is still accepted in
+place of `SUPL_enabled`, and `SUPL_gps_ephemeris_server` and
+`SUPL_gps_ephemeris_port`, if set, take precedence over `SUPL_server` and
+`SUPL_port`.
+
+An example of GNSS-SDR configuration file follows:
+
+```ini
+GNSS-SDR.SUPL_enabled=true
+GNSS-SDR.SUPL_server=supl.google.com
+GNSS-SDR.SUPL_port=7275
+GNSS-SDR.SUPL_systems=GPS Galileo
 ```
 
 ## Self-assistance in multi-frequency receivers
