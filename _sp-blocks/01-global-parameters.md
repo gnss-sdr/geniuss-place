@@ -8,7 +8,7 @@ sidebar:
   nav: "sp-block"
 toc: true
 toc_sticky: true
-last_modified_at: 2026-12-13T12:00:00+01:00
+last_modified_at: 2026-12-14T12:00:00+01:00
 ---
 
 This page describes GNSS-SDR global parameters.
@@ -391,7 +391,7 @@ These parameters are defined as follows:
 
 Those values can be easily retrieved using any net monitor on a smartphone.
 There are a lot of apps that can do that (an example
-[here](https://play.google.com/store/apps/details?id=com.parizene.netmonitor&hl=en)).
+[here](https://play.google.com/store/apps/details?id=cz.mroczis.netmonster)).
 These applications are able to provide the required MMC, MNC, LAC, and CI
 parameters for your location. A list of MCC and MNC around the World can be
 found at [mcc-mnc.com](https://mcc-mnc.com/) and at the
@@ -516,10 +516,16 @@ below:
 |          `SUPL_port`           | If `SUPL_enabled` is set to  `true`, this parameter sets the port of the SUPL server. It defaults to `7275`.                                                                                            |   Optional   |
 |         `SUPL_systems`         | List of the systems to ask for, among `GPS`, `Galileo`, `GLONASS`, `BeiDou`, and `QZSS`. It defaults to the systems with channels in the configuration.                                                 |   Optional   |
 |       `SUPL_timeout_ms`        | Time that the receiver waits for each answer from the server, in ms. It defaults to `10000`.                                                                                                            |   Optional   |
-|           `SUPL_MCC`           | Mobile Country Code (MCC) to be sent to the SUPL server. It defaults to `244`.                                                                                                                          |   Optional   |
-|           `SUPL_MNC`           | Mobile Network Code (MNC) to be sent to the SUPL server. It defaults to `5`.                                                                                                                            |   Optional   |
-|           `SUPL_LAC`           | Location Area Code (LAC) to be sent to the SUPL server. It defaults to `0x59e2`.                                                                                                                        |   Optional   |
-|           `SUPL_CI`            | Cell ID to be sent to the SUPL server. It defaults to `0x31b0`.                                                                                                                                         |   Optional   |
+|        `SUPL_cell_type`        | [`GSM`, `LTE`, `NR`]: Type of the cell of the mobile network reported to the SUPL server. It defaults to `GSM`.                                                                                         |   Optional   |
+|           `SUPL_MCC`           | Mobile Country Code (MCC) of the cell. It defaults to `244`.                                                                                                                                            |   Optional   |
+|           `SUPL_MNC`           | Mobile Network Code (MNC) of the cell. In LTE and NR cells, it is sent with three digits if it is written with three digits (for instance, `012`), and with two digits otherwise. It defaults to `5`.   |   Optional   |
+|           `SUPL_LAC`           | Location Area Code (LAC) of a GSM cell, 16 bits. It defaults to `0x59e2`.                                                                                                                               |   Optional   |
+|           `SUPL_CI`            | Cell Identity (CI) of a GSM cell, 16 bits. It defaults to `0x31b0`.                                                                                                                                     |   Optional   |
+|           `SUPL_TAC`           | Tracking Area Code (TAC) of an LTE cell (16 bits) or of an NR cell (24 bits). It defaults to `1`.                                                                                                       |   Optional   |
+|           `SUPL_ECI`           | E-UTRAN Cell Identity (ECI) of an LTE cell, 28 bits. It defaults to `1`.                                                                                                                                |   Optional   |
+|           `SUPL_NCI`           | NR Cell Identity (NCI) of an NR cell, 36 bits. It defaults to `1`.                                                                                                                                      |   Optional   |
+|           `SUPL_PCI`           | Physical Cell Identity (PCI) of an LTE cell (from 0 to 503) or of an NR cell (from 0 to 1007). It defaults to `0`.                                                                                      |   Optional   |
+|        `SUPL_NR_ARFCN`         | Channel number (NR-ARFCN) of an NR cell, from 0 to 3279165. It defaults to `0`.                                                                                                                         |   Optional   |
 |            -------             |
 
 _Global GNSS-SDR parameters: Assisted GNSS via SUPL v2.0 with LPP_.
@@ -538,6 +544,59 @@ GNSS-SDR.SUPL_server=supl.google.com
 GNSS-SDR.SUPL_port=7275
 GNSS-SDR.SUPL_systems=GPS Galileo
 ```
+
+A SUPL session starts with the terminal reporting the cell of the mobile network
+it is attached to, from which a server can work out a reference location.
+GNSS-SDR is not a phone, so it reports the cell described in its configuration:
+a GSM cell by default, or an LTE or NR (5G) cell if `SUPL_cell_type` is set to
+`LTE` or `NR`. Each type of cell is described by its own set of parameters:
+
+|----------
+|   **Parameter**   |  **`GSM`**  |  **`LTE`**  |    **`NR`**    |
+| :---------------: | :---------: | :---------: | :------------: |
+|   --------------  |
+|     `SUPL_MCC`    |   0 to 999  |   0 to 999  |    0 to 999    |
+|     `SUPL_MNC`    |   0 to 999  |   0 to 999  |    0 to 999    |
+|     `SUPL_LAC`    |   16 bits   |      –      |       –        |
+|     `SUPL_CI`     |   16 bits   |      –      |       –        |
+|     `SUPL_TAC`    |      –      |   16 bits   |    24 bits     |
+|     `SUPL_ECI`    |      –      |   28 bits   |       –        |
+|     `SUPL_NCI`    |      –      |      –      |    36 bits     |
+|     `SUPL_PCI`    |      –      |   0 to 503  |   0 to 1007    |
+|  `SUPL_NR_ARFCN`  |      –      |      –      |  0 to 3279165  |
+|      -------      |
+
+_Parameters that describe each value of `SUPL_cell_type`, with their ranges. A
+dash marks the parameters that are ignored for that type of cell._
+{: style="text-align: center;"}
+
+An LTE or NR cell is identified by its MCC, its MNC, and its ECI or NCI. The
+remaining parameters complete the description that the SUPL message requires.
+Phone applications that show the serving cell often give the MCC and the MNC
+together as the PLMN, and the ECI as CI. The values of `SUPL_TAC`, `SUPL_ECI`,
+and `SUPL_NCI` can be written in decimal or in hexadecimal format (with the `0x`
+prefix). If a value does not fit its range, the request is not sent, and the log
+file tells which one it was.
+
+An example of configuration that reports an LTE cell (these identifiers belong
+to no real cell):
+
+```ini
+GNSS-SDR.SUPL_enabled=true
+GNSS-SDR.SUPL_cell_type=LTE
+GNSS-SDR.SUPL_MCC=001
+GNSS-SDR.SUPL_MNC=01
+GNSS-SDR.SUPL_TAC=2815
+GNSS-SDR.SUPL_ECI=0x0A1B2C3
+GNSS-SDR.SUPL_PCI=211
+```
+
+The cell does not select the assistance data, which describe all the satellites
+of the systems asked for. If you set the identifiers of a real cell near you,
+the server can tell roughly where you are. In exchange, it can add a reference
+location to its answer, which the receiver then uses in place of
+`AGNSS_ref_location`.
+{: .notice--info}
 
 ## Self-assistance in multi-frequency receivers
 
