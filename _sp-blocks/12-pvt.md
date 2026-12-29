@@ -52,7 +52,7 @@ where $$ \mathbf{r}_r $$ is the receiver's antenna position in an
 earth-centered, earth-fixed (ECEF) coordinate system (in meters), $$ c $$ is the
 speed of light, and $$ dt_r $$ is the receiver clock bias (in seconds).
 
-The measurement vector is defi
+The measurement vector is defined as:
 
 $$ \begin{equation} \mathbf{y} = \left(P_r^{(1)}, P_r^{(2)}, P_r^{(3)}, ..., P_r^{(m)} \right)^T~. \end{equation} $$
 
